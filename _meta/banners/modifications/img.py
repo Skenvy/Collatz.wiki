@@ -210,6 +210,11 @@ def fill_in_contiguities_with_desired_ratios(new_image_path, desired_ratios, ver
 # report_pixel_ratios(image_path)
 
 # JavaScript meta ratios
-JS_METAS = [(1, {'JavaScript Yellow': 6}), (1, {'TypeScript Blue': 6}), (1, {'NodeJS Green': 6, 'Pantone 360 C': 4, 'Pantone 357 C': 1}), (1, {'NPM Red': 6})]
+JS_METAS = [
+    (1, {'JavaScript Yellow': 6}),
+    (1, {'TypeScript Blue': 6, 'TypeScript Blue 2nd 1': 3, 'TypeScript Blue 2nd 2': 1}),
+    (1, {'NodeJS Green': 6, 'Pantone 360 C': 3, 'Pantone 357 C': 1}),
+    (1, {'NPM Red': 6})
+]
 print(totalise_percentage_meta_ratios(JS_METAS))
 fill_in_contiguities_with_desired_ratios('_javascript.png', JS_METAS, verbose=True)
