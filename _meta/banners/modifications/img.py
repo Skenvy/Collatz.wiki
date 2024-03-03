@@ -4,6 +4,7 @@
 
 import os
 from PIL import Image
+from math import floor
 
 from rgba_names import RGBA_NAMES_MAP as COLOURS
 
@@ -101,12 +102,13 @@ def generate_list_of_contiguous_areas(verbose=False):
     contiguities = {} # 'size' -> [one pixel on the interior of each contiguity of this size]
     contiguity_colour = COLOURS['Full White']
     redact_colour = COLOURS['Full Black']
-    with Image.open(ORIGINAL_PATH) as img:
-        img = img.rotate(270, Image.NEAREST, expand=1)
+    with Image.open(BLANK_PATH) as img:
         (width, height) = img.size
         pixels = img.load()
         for x in range(width):
             for y in range(height):
+                if x == 218 and y == 123:
+                    print(pixels[x,y])
                 if pixels[x,y] == contiguity_colour:
                     # Seek outwards from this.
                     if verbose:
@@ -146,6 +148,51 @@ def recreate_contiguities_map_file(verbose=False):
                 f.write(f'    ],\n')
         f.write('}\n')
 
+def fill_in_contiguities_with_desired_ratios(new_image_path, desired_ratios, verbose=False):
+    if os.path.exists(new_image_path):
+        os.remove(new_image_path)
+    contiguity_colour = COLOURS['Full White']
+    total_pixels = sum([k*len(v) for k, v in CONTIGUITIES.items()])
+    desired_percentages = totalise_percentage_meta_ratios(desired_ratios)
+    desired_pixelage = {k: floor(total_pixels*v/100) for k, v in desired_percentages.items()}
+    while sum(desired_pixelage.values()) < total_pixels:
+        for k in desired_pixelage.keys():
+            if sum(desired_pixelage.values()) < total_pixels:
+                desired_pixelage[k] += 1
+    print(f'Total pixels {total_pixels} ({sum(desired_pixelage.values())}?), split over {desired_pixelage}')
+    with Image.open(BLANK_PATH) as img:
+        (width, height) = img.size
+        pixels = img.load()
+        while CONTIGUITIES != {}:
+            del_sizes = []
+            for size, zones in CONTIGUITIES.items():
+                desired_pixelage = {k: v for k, v in sorted(desired_pixelage.items(), key=lambda item: item[1], reverse=True)}
+                for colour in desired_pixelage.keys():
+                    if desired_pixelage[colour] >= size and len(zones) > 0:
+                        # colour in one of the zones
+                        (zone_x, zone_y) = zones.pop()
+                        print(f'FILLING IN AREA {size} @ ({zone_x}, {zone_y}), with {colour}, only {desired_pixelage[colour]-size} left to fill with {colour}')
+                        pixels_to_search_around = [(zone_x, zone_y)]
+                        img.putpixel((zone_x, zone_y), COLOURS[colour])
+                        while pixels_to_search_around != []:
+                            (search_x, search_y) = pixels_to_search_around.pop()
+                            for (condition, new_x, new_y) in [
+                                (search_x > 0, search_x-1, search_y),
+                                (search_x < width-1, search_x+1, search_y),
+                                (search_y > 0, search_x, search_y-1),
+                                (search_y < height-1, search_x, search_y+1),
+                            ]:
+                                if condition and pixels[new_x, new_y] == contiguity_colour:
+                                    pixels_to_search_around += [(new_x, new_y)]
+                                    img.putpixel((new_x, new_y), COLOURS[colour])
+                        desired_pixelage[colour] -= size
+                        total_pixels -= size
+                if zones == []:
+                    del_sizes += [size]
+            for size in del_sizes:
+                del(CONTIGUITIES[size])
+        img.save(new_image_path)
+
 
 # recreate_blank_image()
 # recreate_contiguities_map_file(verbose=True)
@@ -153,9 +200,8 @@ def recreate_contiguities_map_file(verbose=False):
 # While filling in the original image, run this to get a report on the percentage
 # of the image that is totally transparent, how much whitespace is left, and
 # how close we are to hitting 60:30:10 for the colours we're starting with.
-image_path = BLANK_PATH
-report_pixel_ratios(image_path)
-
-# Recolour the original image's slightly off black to full black.
 # image_path = BLANK_PATH
-# recolour_image(image_path, image_path, {COLOURS['Original off black']: COLOURS['Full Black']})
+# report_pixel_ratios(image_path)
+
+# meta_ratios = [('outer ratio of this set', {'colour name xyz': 'inner ratio', ...}), ...]
+fill_in_contiguities_with_desired_ratios('_javascript.png', [(1, {'JavaScript Yellow': 60}), (1, {'TypeScript Blue': 60}), (1, {'NodeJS Green': 60}), (1, {'NPM Red': 60})], verbose=True)
