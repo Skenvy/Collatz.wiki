@@ -49,6 +49,12 @@ def report_pixel_ratios(image_path):
 def totalise_percentage_meta_ratios(meta_ratios):
     # meta_ratios = [('outer ratio of this set', {'colour name xyz': 'inner ratio', ...}), ...]
     total_ratios = {}
+    # Normalise inner ratios first
+    for (outer_ratio, inner_ratios) in meta_ratios:
+        new_inner_ratios = {k: 100*v/sum(inner_ratios.values()) for k, v in inner_ratios.items()}
+        for k, v in new_inner_ratios.items():
+            inner_ratios[k] = v
+    # Now add them up to the total ratios
     for (outer_ratio, inner_ratios) in meta_ratios:
         for colour, inner_ratio in inner_ratios.items():
             total_ratios[colour] = outer_ratio*inner_ratio + total_ratios.get(colour, 0)
@@ -195,7 +201,7 @@ def fill_in_contiguities_with_desired_ratios(new_image_path, desired_ratios, ver
 
 
 # recreate_blank_image()
-# recreate_contiguities_map_file(verbose=True)
+# recreate_contiguities_map_file()
 
 # While filling in the original image, run this to get a report on the percentage
 # of the image that is totally transparent, how much whitespace is left, and
@@ -203,5 +209,7 @@ def fill_in_contiguities_with_desired_ratios(new_image_path, desired_ratios, ver
 # image_path = BLANK_PATH
 # report_pixel_ratios(image_path)
 
-# meta_ratios = [('outer ratio of this set', {'colour name xyz': 'inner ratio', ...}), ...]
-fill_in_contiguities_with_desired_ratios('_javascript.png', [(1, {'JavaScript Yellow': 60}), (1, {'TypeScript Blue': 60}), (1, {'NodeJS Green': 60}), (1, {'NPM Red': 60})], verbose=True)
+# JavaScript meta ratios
+JS_METAS = [(1, {'JavaScript Yellow': 6}), (1, {'TypeScript Blue': 6}), (1, {'NodeJS Green': 6, 'Pantone 360 C': 4, 'Pantone 357 C': 1}), (1, {'NPM Red': 6})]
+print(totalise_percentage_meta_ratios(JS_METAS))
+fill_in_contiguities_with_desired_ratios('_javascript.png', JS_METAS, verbose=True)
