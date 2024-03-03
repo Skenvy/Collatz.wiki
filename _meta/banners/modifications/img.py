@@ -7,6 +7,8 @@ from PIL import Image
 
 from rgba_names import RGBA_NAMES_MAP as COLOURS
 
+from contiguities import CONTIGUITIES
+
 ORIGINAL_PATH = '../ORIGINAL.png'
 BLANK_PATH = './_blank.png'
 
@@ -94,8 +96,59 @@ def recreate_blank_image():
             img.putpixel((x, y), COLOURS['Full Black'])
         img.save(BLANK_PATH)
 
+def generate_list_of_contiguous_areas(verbose=False):
+    recreate_blank_image()
+    contiguities = {} # 'size' -> [one pixel on the interior of each contiguity of this size]
+    contiguity_colour = COLOURS['Full White']
+    redact_colour = COLOURS['Full Black']
+    with Image.open(ORIGINAL_PATH) as img:
+        img = img.rotate(270, Image.NEAREST, expand=1)
+        (width, height) = img.size
+        pixels = img.load()
+        for x in range(width):
+            for y in range(height):
+                if pixels[x,y] == contiguity_colour:
+                    # Seek outwards from this.
+                    if verbose:
+                        print(f'START SEARCHING A NEW CONTIGUITY AREA FROM ({x}, {y})')
+                    pixels_in_contiguity = [(x,y)]
+                    pixels_to_search_around = [(x,y)]
+                    img.putpixel((x, y), redact_colour)
+                    while pixels_to_search_around != []:
+                        (search_x, search_y) = pixels_to_search_around.pop()
+                        for (condition, new_x, new_y) in [
+                            (search_x > 0, search_x-1, search_y),
+                            (search_x < width-1, search_x+1, search_y),
+                            (search_y > 0, search_x, search_y-1),
+                            (search_y < height-1, search_x, search_y+1),
+                        ]:
+                            if condition and pixels[new_x, new_y] == contiguity_colour:
+                                pixels_in_contiguity += [(new_x, new_y)]
+                                pixels_to_search_around += [(new_x, new_y)]
+                                img.putpixel((new_x, new_y), redact_colour)
+                    contiguities[len(pixels_in_contiguity)] = contiguities.get(len(pixels_in_contiguity), []) + [(x,y)]
+    return {k: v for k, v in sorted(contiguities.items(), reverse=True)}
 
-recreate_blank_image()
+def recreate_contiguities_map_file(verbose=False):
+    CONTIGUITIES_FILE = './contiguities.py'
+    contiguities = generate_list_of_contiguous_areas(verbose=verbose)
+    if os.path.exists(CONTIGUITIES_FILE):
+        os.remove(CONTIGUITIES_FILE)
+    with open(CONTIGUITIES_FILE, 'w') as f:
+        f.write('CONTIGUITIES = {\n')
+        for k, vs in contiguities.items():  
+            if len(vs) == 1:
+                f.write(f'    {k}: {vs},\n')
+            else:
+                f.write(f'    {k}: [\n')
+                for v in vs:
+                    f.write(f'        {v},\n')
+                f.write(f'    ],\n')
+        f.write('}\n')
+
+
+# recreate_blank_image()
+# recreate_contiguities_map_file(verbose=True)
 
 # While filling in the original image, run this to get a report on the percentage
 # of the image that is totally transparent, how much whitespace is left, and
